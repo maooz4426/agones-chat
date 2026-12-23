@@ -12,6 +12,7 @@ import (
 type fakeLifecycle struct {
 	mu                      sync.Mutex
 	ready, health, shutdown int
+	allocated               chan struct{}
 }
 
 var _ domain.Lifecycle = (*fakeLifecycle)(nil)
@@ -19,6 +20,14 @@ var _ domain.Lifecycle = (*fakeLifecycle)(nil)
 func (f *fakeLifecycle) Ready() error    { f.mu.Lock(); defer f.mu.Unlock(); f.ready++; return nil }
 func (f *fakeLifecycle) Health() error   { f.mu.Lock(); defer f.mu.Unlock(); f.health++; return nil }
 func (f *fakeLifecycle) Shutdown() error { f.mu.Lock(); defer f.mu.Unlock(); f.shutdown++; return nil }
+
+func (f *fakeLifecycle) Allocated() <-chan struct{} { return f.allocated }
+
+func newAllocatedLifecycle() *fakeLifecycle {
+	lc := &fakeLifecycle{allocated: make(chan struct{})}
+	close(lc.allocated)
+	return lc
+}
 
 func (f *fakeLifecycle) counts() (ready, health, shutdown int) {
 	f.mu.Lock()
@@ -35,12 +44,17 @@ func (f *fakeMember) Deliver(domain.Message) {}
 
 func newStarted(t *testing.T, cfg ChatroomConfig) (*ChatroomService, *fakeLifecycle) {
 	t.Helper()
-	lc := &fakeLifecycle{}
+	lc := newAllocatedLifecycle()
+	return startWith(t, lc, cfg), lc
+}
+
+func startWith(t *testing.T, lc *fakeLifecycle, cfg ChatroomConfig) *ChatroomService {
+	t.Helper()
 	s := NewChatroomService(lc, cfg)
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	return s, lc
+	return s
 }
 
 func isDone(s *ChatroomService, wait time.Duration) bool {
@@ -140,6 +154,61 @@ func TestChatroomServiceShutdown(t *testing.T) {
 			}
 			for _, m := range members[:tt.leaves] {
 				s.Leave(m)
+			}
+
+			if done := isDone(s, tt.wait); done != tt.wantDone {
+				t.Fatalf("done = %v, want %v", done, tt.wantDone)
+			}
+			if _, _, shutdown := lc.counts(); shutdown != tt.wantShutdown {
+				t.Errorf("shutdown = %d, want %d", shutdown, tt.wantShutdown)
+			}
+		})
+	}
+}
+
+func TestChatroomServiceIdleTimeoutAfterAllocation(t *testing.T) {
+	tests := []struct {
+		name         string
+		allocate     bool
+		joinFirst    bool
+		wait         time.Duration
+		wantDone     bool
+		wantShutdown int
+	}{
+		{
+			name:         "正常: 割り当てられるまでは idle-timeout が過ぎても Shutdown しない",
+			allocate:     false,
+			wait:         60 * time.Millisecond,
+			wantDone:     false,
+			wantShutdown: 0,
+		},
+		{
+			name:         "正常: 割り当てられてから idle-timeout が過ぎると Shutdown する",
+			allocate:     true,
+			wait:         time.Second,
+			wantDone:     true,
+			wantShutdown: 1,
+		},
+		{
+			name:         "正常: 割り当てより前に入室があると、割り当て後も Shutdown しない",
+			allocate:     true,
+			joinFirst:    true,
+			wait:         60 * time.Millisecond,
+			wantDone:     false,
+			wantShutdown: 0,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lc := &fakeLifecycle{allocated: make(chan struct{})}
+			s := startWith(t, lc, ChatroomConfig{IdleTimeout: 10 * time.Millisecond, HealthInterval: time.Hour})
+			if tt.joinFirst {
+				if err := s.Join(&fakeMember{name: "taro"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.allocate {
+				close(lc.allocated)
 			}
 
 			if done := isDone(s, tt.wait); done != tt.wantDone {

@@ -1,4 +1,4 @@
-package allocator
+package local
 
 import (
 	"bytes"
@@ -22,8 +22,8 @@ const (
 	probeInterval = 100 * time.Millisecond
 )
 
-// Local はルームごとにサーバーのバイナリを子プロセスとして起動する。
-type Local struct {
+// Allocator はルームごとにサーバーのバイナリを子プロセスとして起動する。
+type Allocator struct {
 	serverBin string
 	logger    *slog.Logger
 
@@ -31,13 +31,13 @@ type Local struct {
 	rooms map[domain.RoomID]string
 }
 
-var _ domain.Allocator = (*Local)(nil)
+var _ domain.Allocator = (*Allocator)(nil)
 
-func NewLocal(serverBin string, logger *slog.Logger) *Local {
-	return &Local{serverBin: serverBin, logger: logger, rooms: make(map[domain.RoomID]string)}
+func NewAllocator(serverBin string, logger *slog.Logger) *Allocator {
+	return &Allocator{serverBin: serverBin, logger: logger, rooms: make(map[domain.RoomID]string)}
 }
 
-func (l *Local) Allocate(ctx context.Context, id domain.RoomID) (string, error) {
+func (l *Allocator) Allocate(ctx context.Context, id domain.RoomID) (string, error) {
 	port, err := freePort()
 	if err != nil {
 		return "", fmt.Errorf("find free port: %w", err)
@@ -75,7 +75,7 @@ func (l *Local) Allocate(ctx context.Context, id domain.RoomID) (string, error) 
 	return addr, nil
 }
 
-func (l *Local) Lookup(_ context.Context, id domain.RoomID) (string, error) {
+func (l *Allocator) Lookup(_ context.Context, id domain.RoomID) (string, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	addr, ok := l.rooms[id]

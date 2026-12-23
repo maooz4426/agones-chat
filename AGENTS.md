@@ -28,7 +28,8 @@ AGENTS.mdを読み込んだら「AGENTS.mdを読み込みました」と報告�
   1. `Listen` が成功してから `Ready()` を呼ぶ。
   2. 一定間隔で `Health()` を呼ぶ。
   3. 最後の1人が抜けたら `Shutdown()` を呼び、プロセスを終了する。
-  4. 起動してから一定時間だれも入室しなかったら `Shutdown()` を呼び、プロセスを終了する。
+  4. 割り当てられて（Allocated）から一定時間だれも入室しなかったら `Shutdown()` を呼び、プロセスを終了する。
+     - Ready から数えない。Agones では Ready のまま割り当てを待つので、待機中のサーバーが終了してしまうため。
 - 2段階で進める。1段階目が終わるまで2段階目に進まない。
   1. Agones なしで、手元でチャットアプリを完成させる。
   2. GKE に Agones を入れてデプロイする。
@@ -47,6 +48,6 @@ AGENTS.mdを読み込んだら「AGENTS.mdを読み込みました」と報告�
 - `internal/usecase`（`package usecase`）: `chatroom_service.go`（1プロセス = 1ルームの進行）、`matching_service.go`（ルームの作成と検索）。
 - `internal/adapter`: `ws`（ルームとの WebSocket 接続）、`httpapi`（マッチング API）。
 - `internal/infrastructure`: Lifecycle と Allocator の実装。2段階目で差し替えるのはこの層と `cmd` の組み立てだけにする。
-  - `lifecycle` と `allocator` はパッケージを分ける。2段階目で、Agones SDK は server のバイナリだけに、k8s client は api のバイナリだけに入れるため。
+  - 技術ごとにパッケージを分け、型名に役割を付ける。`local`（Agones なし: `local.Lifecycle`、`local.Allocator`）。
 - 依存の向き: `cmd` → `adapter` / `infrastructure` → `usecase` → `domain`。
 

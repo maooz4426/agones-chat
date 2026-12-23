@@ -20,8 +20,9 @@ type ChatroomService struct {
 	cfg  ChatroomConfig
 	room *domain.Room
 
-	mu   sync.Mutex
-	idle *time.Timer
+	mu     sync.Mutex
+	idle   *time.Timer
+	joined bool
 
 	once sync.Once
 	done chan struct{}
@@ -41,9 +42,7 @@ func (s *ChatroomService) Start(ctx context.Context) error {
 	if err := s.lc.Ready(); err != nil {
 		return fmt.Errorf("ready: %w", err)
 	}
-	s.mu.Lock()
-	s.idle = time.AfterFunc(s.cfg.IdleTimeout, s.shutdown)
-	s.mu.Unlock()
+	go s.startIdleTimer(ctx)
 	go s.healthLoop(ctx)
 	return nil
 }
@@ -53,6 +52,7 @@ func (s *ChatroomService) Join(m domain.Member) error {
 		return err
 	}
 	s.mu.Lock()
+	s.joined = true
 	if s.idle != nil {
 		s.idle.Stop()
 	}
@@ -72,6 +72,24 @@ func (s *ChatroomService) Leave(m domain.Member) {
 
 func (s *ChatroomService) Done() <-chan struct{} {
 	return s.done
+}
+
+// startIdleTimer は、ルームが割り当てられてから無人タイマーを動かす。
+// Agones では Ready のまま割り当てを待つので、Ready から数えると待機中のサーバーが終了してしまう。
+func (s *ChatroomService) startIdleTimer(ctx context.Context) {
+	select {
+	case <-s.lc.Allocated():
+	case <-ctx.Done():
+		return
+	case <-s.done:
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.joined {
+		return
+	}
+	s.idle = time.AfterFunc(s.cfg.IdleTimeout, s.shutdown)
 }
 
 func (s *ChatroomService) healthLoop(ctx context.Context) {
