@@ -33,11 +33,14 @@ AGENTS.mdを読み込んだら「AGENTS.mdを読み込みました」と報告�
 - 2段階で進める。1段階目が終わるまで2段階目に進まない。
   1. Agones なしで、手元でチャットアプリを完成させる。
   2. GKE に Agones を入れてデプロイする。
-     - 2a. 手元の minikube に Agones を入れて試す（`make dev-up` → `make agones-deploy`）。
+     - 2a. 手元の minikube に Agones を入れて試す（`make dev-up` → `make agones-deploy` → `make app-image` → `make app-deploy`）。
      - 2b. GKE にデプロイする。
 - k8s のマニフェストは `infra/k8s/` に置き、kustomize で組み立てる。ファイルは kind ごとに分ける（`namespace.yaml`、`deployment.yaml` など）。
   - クラスタを作ったあとに1回だけ入れるもの（Agones 本体など）は `infra/k8s/bootstrap/<環境>/<名前>/` に置く（例: `bootstrap/minikube/agones/`）。
-- minikube のインストールと、クラスタへのデプロイ（`make dev-up`、`make agones-deploy` など）はユーザーが手で実行する。
+  - アプリは `infra/k8s/app/base/` と `infra/k8s/app/overlays/<環境>/` に置く。
+  - アプリは namespace `agones-chat` に置く。
+    - Agones の install.yaml は、GameServer の Pod が使う権限（ServiceAccount `agones-sdk` と RoleBinding）を `default` にしか作らない。そのため、minikube の overlay で `agones-chat` に作る。
+- minikube のインストールと、クラスタへのデプロイ（`make dev-up`、`make agones-deploy`、`make app-deploy` など）はユーザーが手で実行する。
 - ルームとの接続は WebSocket（`ws://<addr>/ws`）。1つのテキストメッセージ = 1つの JSON。マッチングとの通信は HTTP。
   - ブラウザのクライアントと TLS（`wss://`）は範囲外。
 - 費用がかかる操作（`gcloud` でのクラスタ作成など）は、実行する前にユーザーに確認する。

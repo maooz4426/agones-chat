@@ -1,11 +1,15 @@
-.PHONY: build test vet clean dev-up dev-down dev-delete agones-deploy agones-delete agones-check agones-check-clean
+.PHONY: build test vet clean dev-up dev-down dev-delete agones-deploy agones-delete app-image app-deploy app-delete app-forward
 
 MINIKUBE_PROFILE ?= agones
 K8S_VERSION ?= v1.36.5
 # infra/k8s/bootstrap/minikube/agones/patches/deployment.yaml の MIN_PORT / MAX_PORT と合わせる。
 GAMESERVER_PORTS ?= 7000-7100
-AGONES_EXAMPLE ?= https://raw.githubusercontent.com/googleforgames/agones/release-1.63.0/examples/simple-game-server
 AGONES_MANIFEST := infra/k8s/bootstrap/minikube/agones
+# infra/k8s/app/overlays/minikube/kustomization.yaml の images の newTag と合わせる。
+APP_TAG := dev
+APP_MANIFEST := infra/k8s/app/overlays/minikube
+# infra/k8s/app/base/kustomization.yaml の namespace と合わせる。
+APP_NAMESPACE := agones-chat
 KUBECTL := kubectl --context $(MINIKUBE_PROFILE)
 
 build:
@@ -44,11 +48,21 @@ agones-delete:
 	-$(KUBECTL) delete gameservers --all --all-namespaces
 	$(KUBECTL) delete -k $(AGONES_MANIFEST) --ignore-not-found
 
-agones-check:
-	$(KUBECTL) apply -f $(AGONES_EXAMPLE)/fleet-tcp.yaml
-	$(KUBECTL) wait --for=jsonpath='{.status.readyReplicas}'=2 fleet/simple-game-server --timeout=3m
-	$(KUBECTL) create -f $(AGONES_EXAMPLE)/gameserverallocation.yaml \
-		-o jsonpath='{.status.state} {.status.gameServerName} port={.status.ports[0].port}{"\n"}'
+# minikube のノードの中でビルドする。-f のパスはビルドコンテキスト（.）からの相対パス。
+app-image:
+	minikube -p $(MINIKUBE_PROFILE) image build -t agones-chat/server:$(APP_TAG) -f cmd/server/Dockerfile .
+	minikube -p $(MINIKUBE_PROFILE) image build -t agones-chat/api:$(APP_TAG) -f cmd/api/Dockerfile .
 
-agones-check-clean:
-	$(KUBECTL) delete -f $(AGONES_EXAMPLE)/fleet-tcp.yaml --ignore-not-found
+# タグを使い回すので、イメージを作り直したあとは app-delete してから app-deploy する。
+app-deploy:
+	$(KUBECTL) apply -k $(APP_MANIFEST)
+	$(KUBECTL) -n $(APP_NAMESPACE) wait --for=jsonpath='{.status.readyReplicas}'=1 fleet/chat-server --timeout=3m
+	$(KUBECTL) -n $(APP_NAMESPACE) rollout status deployment/chat-api --timeout=3m
+
+# namespace ごと消す。
+app-delete:
+	$(KUBECTL) delete -k $(APP_MANIFEST) --ignore-not-found
+
+# マッチング API を Mac の 127.0.0.1:8080 に出す。Ctrl-C で止める。
+app-forward:
+	$(KUBECTL) -n $(APP_NAMESPACE) port-forward service/chat-api 8080:8080

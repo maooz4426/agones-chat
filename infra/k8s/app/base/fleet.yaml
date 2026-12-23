@@ -1,0 +1,26 @@
+# 1台の GameServer = 1つのチャットルーム。Ready の台数が待機中の空きルームの数になる。
+# replicas は書かない。FleetAutoscaler が決めるので、apply のたびに台数を戻さないようにする。
+apiVersion: agones.dev/v1
+kind: Fleet
+metadata:
+  name: chat-server
+spec:
+  template:
+    spec:
+      ports:
+        - name: ws
+          containerPort: 7654
+          protocol: TCP
+      template:
+        spec:
+          containers:
+            - name: chat-server
+              image: agones-chat/server
+              args:
+                - -lifecycle=agones
+              resources:
+                requests:
+                  memory: 32Mi
+                  cpu: 20m
+                limits:
+                  memory: 64Mi

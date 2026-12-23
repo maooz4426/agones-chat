@@ -1,0 +1,5 @@
+# ノードの IP に Mac から届かないので、クライアントには 127.0.0.1 を返す。
+# GameServer のポートは minikube の --ports で Mac の同じ番号に転送している。
+- op: add
+  path: /spec/template/spec/containers/0/args/-
+  value: -public-host=127.0.0.1
