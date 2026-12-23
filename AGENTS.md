@@ -1,0 +1,45 @@
+## AGENTS.md
+AGENTS.mdを読み込んだら「AGENTS.mdを読み込みました」と報告するようにしてください
+
+### コードの規約
+- 基本的にコメントは書かない
+    - トレードオフした箇所や仕様上気にしておく必要があると判断したものは記述する
+- コメントは日本語で書く
+
+### Go の規約
+- インターフェースを実装する型には、コンパイル時の interface guard を書く。
+  - 型定義の直後に置く: `var _ room.Member = (*conn)(nil)`
+  - 値レシーバで実装する型は `var _ lifecycle.Lifecycle = nopLifecycle{}` と書く。
+  - テスト用の fake にも書く。
+- テストはテーブル駆動で書く（`[]struct{ name string; ... }` + `t.Run`）。
+  - ケース名（`name`）は接頭辞で始める。正常系は `正常: <内容>`、異常系は `異常: <内容>`。
+  - 境界値などの特殊なケースにも、`正常:` か `異常:` のどちらかを付ける。
+  - 手順がケースごとに大きく違う場合（ネットワークを使うテストなど）は、`run func(t *testing.T, ...)` をフィールドに持たせる。
+### コミット規約
+
+- コミットメッセージは Conventional Commits の形式にし、説明は日本語で書く（例: `feat: ホームに Writing セクションを追加する`）。
+
+### プロジェクトの前提
+- Agones の学習用プロジェクト。本番運用は目的にしない。
+- 1チャットルーム = 1 GameServer（1プロセス、1コンテナ）。
+  - 待機中の空きルーム = Ready、ルーム作成 = Allocation、会話中 = Allocated、全員退出 = `Shutdown()`。
+- サーバーのライフサイクルは次の順番を守る。
+  1. `Listen` が成功してから `Ready()` を呼ぶ。
+  2. 一定間隔で `Health()` を呼ぶ。
+  3. 最後の1人が抜けたら `Shutdown()` を呼び、プロセスを終了する。
+  4. 起動してから一定時間だれも入室しなかったら `Shutdown()` を呼び、プロセスを終了する。
+- 2段階で進める。1段階目が終わるまで2段階目に進まない。
+  1. Agones なしで、手元でチャットアプリを完成させる。
+  2. GKE に Agones を入れてデプロイする。
+- ルームとの接続は WebSocket（`ws://<addr>/ws`）。1つのテキストメッセージ = 1つの JSON。マッチングとの通信は HTTP。
+  - ブラウザのクライアントと TLS（`wss://`）は範囲外。
+- 費用がかかる操作（`gcloud` でのクラスタ作成など）は、実行する前にユーザーに確認する。
+- 秘密情報（kubeconfig、認証情報）はリポジトリに入れない。
+
+### 層の構成
+- `internal/domain`: Room、Message、Lifecycle と Allocator のインターフェース。標準ライブラリ以外に依存しない。
+- `internal/usecase`: `chatroom`（1プロセス = 1ルームの進行）、`matching`（ルームの作成と検索）。
+- `internal/adapter`: `ws`（ルームとの WebSocket 接続）、`httpapi`（マッチング API）。
+- `internal/infrastructure`: Lifecycle と Allocator の実装。2段階目で差し替えるのはこの層と `cmd` の組み立てだけにする。
+- 依存の向き: `cmd` → `adapter` / `infrastructure` → `usecase` → `domain`。
+
