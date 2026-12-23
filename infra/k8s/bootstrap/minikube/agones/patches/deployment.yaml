@@ -1,0 +1,18 @@
+# GameServer のポート範囲を minikube の --ports と合わせる。
+# 既定の 7000-8000 をすべて公開すると minikube が落ちることがある。
+# https://agones.dev/site/docs/installation/creating-cluster/minikube/
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agones-controller
+  namespace: agones-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: agones-controller
+          env:
+            - name: MIN_PORT
+              value: "7000"
+            - name: MAX_PORT
+              value: "7100"

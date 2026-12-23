@@ -1,0 +1,10 @@
+# minikube では LoadBalancer が Pending のまま残るので ClusterIP にする。
+# allocator の Service を使うときは、このパッチを外して minikube tunnel を使う。
+# https://agones.dev/site/docs/installation/creating-cluster/minikube/
+# externalTrafficPolicy は ClusterIP では指定できないので消す。
+# https://github.com/kubernetes/kubernetes/blob/v1.36.5/pkg/apis/core/validation/validation.go#L6941
+- op: replace
+  path: /spec/type
+  value: ClusterIP
+- op: remove
+  path: /spec/externalTrafficPolicy
