@@ -25,6 +25,9 @@ func (nopLifecycle) Ready() error    { return nil }
 func (nopLifecycle) Health() error   { return nil }
 func (nopLifecycle) Shutdown() error { return nil }
 
+// Allocated は nil を返し、無人タイマーを動かさない。
+func (nopLifecycle) Allocated() <-chan struct{} { return nil }
+
 type server struct {
 	addr  string
 	svc   *usecase.ChatroomService

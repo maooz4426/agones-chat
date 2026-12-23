@@ -12,13 +12,13 @@ import (
 	"time"
 
 	"github.com/maooz4426/agones-chat/internal/adapter/ws"
-	"github.com/maooz4426/agones-chat/internal/infrastructure/lifecycle"
+	"github.com/maooz4426/agones-chat/internal/infrastructure/local"
 	"github.com/maooz4426/agones-chat/internal/usecase"
 )
 
 func main() {
 	port := flag.Int("port", 7654, "TCP port to listen on")
-	idleTimeout := flag.Duration("idle-timeout", 5*time.Minute, "shut down if nobody joins within this duration")
+	idleTimeout := flag.Duration("idle-timeout", 5*time.Minute, "shut down if nobody joins within this duration after allocation")
 	healthInterval := flag.Duration("health-interval", 2*time.Second, "interval between health reports")
 	debug := flag.Bool("debug", false, "enable debug logs")
 	flag.Parse()
@@ -47,7 +47,7 @@ func run(port int, cfg usecase.ChatroomConfig, logger *slog.Logger) error {
 	}
 	logger.Info("listening", "addr", ln.Addr(), "path", ws.Path)
 
-	svc := usecase.NewChatroomService(lifecycle.NewLocal(logger), cfg)
+	svc := usecase.NewChatroomService(local.NewLifecycle(logger), cfg)
 	if err := svc.Start(ctx); err != nil {
 		_ = ln.Close()
 		return err
