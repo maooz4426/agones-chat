@@ -48,6 +48,8 @@ AGENTS.mdを読み込んだら「AGENTS.mdを読み込みました」と報告�
 - `internal/usecase`（`package usecase`）: `chatroom_service.go`（1プロセス = 1ルームの進行）、`matching_service.go`（ルームの作成と検索）。
 - `internal/adapter`: `ws`（ルームとの WebSocket 接続）、`httpapi`（マッチング API）。
 - `internal/infrastructure`: Lifecycle と Allocator の実装。2段階目で差し替えるのはこの層と `cmd` の組み立てだけにする。
-  - 技術ごとにパッケージを分け、型名に役割を付ける。`local`（Agones なし: `local.Lifecycle`、`local.Allocator`）。
+  - 技術ごとにパッケージを分け、型名に役割を付ける。`local`（Agones なし: `local.Lifecycle`、`local.Allocator`）、`agones`（Agones SDK と k8s API: `agones.Lifecycle`、`agones.Allocator`）。
+  - `cmd` はフラグで実装を選ぶ（server は `-lifecycle`、api は `-allocator`）。既定値は `local`。
+  - `agones` パッケージに SDK と k8s client の両方が入るので、server のバイナリにも k8s client が入る（約17MB → 52MB）。学習用なので許容する。
 - 依存の向き: `cmd` → `adapter` / `infrastructure` → `usecase` → `domain`。
 
