@@ -9,8 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/maooz4426/agones-chat/internal/domain/allocator"
-	"github.com/maooz4426/agones-chat/internal/domain/room"
+	"github.com/maooz4426/agones-chat/internal/domain"
 )
 
 type Client struct {
@@ -29,8 +28,8 @@ func (c *Client) CreateRoom(ctx context.Context) (RoomInfo, error) {
 	return c.do(ctx, http.MethodPost, "/rooms", http.StatusCreated)
 }
 
-// GetRoom はルームがない場合に allocator.ErrNotFound を返す。
-func (c *Client) GetRoom(ctx context.Context, id room.ID) (RoomInfo, error) {
+// GetRoom はルームがない場合に domain.ErrRoomNotFound を返す。
+func (c *Client) GetRoom(ctx context.Context, id domain.RoomID) (RoomInfo, error) {
 	return c.do(ctx, http.MethodGet, "/rooms/"+url.PathEscape(string(id)), http.StatusOK)
 }
 
@@ -46,7 +45,7 @@ func (c *Client) do(ctx context.Context, method, path string, wantStatus int) (R
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
-		return RoomInfo{}, allocator.ErrNotFound
+		return RoomInfo{}, domain.ErrRoomNotFound
 	}
 	if resp.StatusCode != wantStatus {
 		var e errorResponse

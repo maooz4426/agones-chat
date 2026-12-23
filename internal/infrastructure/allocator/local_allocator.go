@@ -14,8 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/maooz4426/agones-chat/internal/domain/allocator"
-	"github.com/maooz4426/agones-chat/internal/domain/room"
+	"github.com/maooz4426/agones-chat/internal/domain"
 )
 
 const (
@@ -29,16 +28,16 @@ type Local struct {
 	logger    *slog.Logger
 
 	mu    sync.Mutex
-	rooms map[room.ID]string
+	rooms map[domain.RoomID]string
 }
 
-var _ allocator.Allocator = (*Local)(nil)
+var _ domain.Allocator = (*Local)(nil)
 
 func NewLocal(serverBin string, logger *slog.Logger) *Local {
-	return &Local{serverBin: serverBin, logger: logger, rooms: make(map[room.ID]string)}
+	return &Local{serverBin: serverBin, logger: logger, rooms: make(map[domain.RoomID]string)}
 }
 
-func (l *Local) Allocate(ctx context.Context, id room.ID) (string, error) {
+func (l *Local) Allocate(ctx context.Context, id domain.RoomID) (string, error) {
 	port, err := freePort()
 	if err != nil {
 		return "", fmt.Errorf("find free port: %w", err)
@@ -76,12 +75,12 @@ func (l *Local) Allocate(ctx context.Context, id room.ID) (string, error) {
 	return addr, nil
 }
 
-func (l *Local) Lookup(_ context.Context, id room.ID) (string, error) {
+func (l *Local) Lookup(_ context.Context, id domain.RoomID) (string, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	addr, ok := l.rooms[id]
 	if !ok {
-		return "", allocator.ErrNotFound
+		return "", domain.ErrRoomNotFound
 	}
 	return addr, nil
 }

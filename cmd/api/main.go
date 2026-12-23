@@ -15,7 +15,7 @@ import (
 	"github.com/maooz4426/agones-chat/internal/adapter/httpapi"
 	"github.com/maooz4426/agones-chat/internal/adapter/ws"
 	"github.com/maooz4426/agones-chat/internal/infrastructure/allocator"
-	"github.com/maooz4426/agones-chat/internal/usecase/matching"
+	"github.com/maooz4426/agones-chat/internal/usecase"
 )
 
 func main() {
@@ -40,7 +40,7 @@ func run(addr, serverBin string, logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	svc := matching.New(allocator.NewLocal(serverBin, logger))
+	svc := usecase.NewMatchingService(allocator.NewLocal(serverBin, logger))
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           httpapi.NewHandler(svc, logger, ws.URL),

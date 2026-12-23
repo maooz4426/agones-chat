@@ -13,7 +13,7 @@ import (
 
 	"github.com/maooz4426/agones-chat/internal/adapter/httpapi"
 	"github.com/maooz4426/agones-chat/internal/adapter/ws"
-	"github.com/maooz4426/agones-chat/internal/domain/room"
+	"github.com/maooz4426/agones-chat/internal/domain"
 	"golang.org/x/term"
 )
 
@@ -83,7 +83,7 @@ func runJoin(args []string) error {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	info, err := httpapi.NewClient(*api).GetRoom(ctx, room.ID(id))
+	info, err := httpapi.NewClient(*api).GetRoom(ctx, domain.RoomID(id))
 	if err != nil {
 		return fmt.Errorf("room %s: %w", id, err)
 	}
@@ -214,11 +214,11 @@ func chatWithPipe(c *ws.Client) error {
 	return <-done
 }
 
-func formatMessage(msg room.Message) (string, bool) {
+func formatMessage(msg domain.Message) (string, bool) {
 	switch msg.Type {
-	case room.TypeSystem:
+	case domain.MessageTypeSystem:
 		return "* " + msg.Text, true
-	case room.TypeMsg:
+	case domain.MessageTypeMsg:
 		return fmt.Sprintf("[%s] %s", msg.Name, msg.Text), true
 	}
 	return "", false

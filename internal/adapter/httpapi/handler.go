@@ -6,15 +6,14 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/maooz4426/agones-chat/internal/domain/allocator"
-	"github.com/maooz4426/agones-chat/internal/domain/room"
-	"github.com/maooz4426/agones-chat/internal/usecase/matching"
+	"github.com/maooz4426/agones-chat/internal/domain"
+	"github.com/maooz4426/agones-chat/internal/usecase"
 )
 
 type RoomInfo struct {
-	RoomID room.ID `json:"room_id"`
-	Addr   string  `json:"addr"`
-	URL    string  `json:"url"`
+	RoomID domain.RoomID `json:"room_id"`
+	Addr   string        `json:"addr"`
+	URL    string        `json:"url"`
 }
 
 type errorResponse struct {
@@ -22,14 +21,14 @@ type errorResponse struct {
 }
 
 type handler struct {
-	svc     *matching.Service
+	svc     *usecase.MatchingService
 	logger  *slog.Logger
 	roomURL func(addr string) string
 }
 
 // NewHandler の roomURL は、ルームのアドレスからクライアントが接続する URL を作る。
 // adapter 同士の依存を避けるため、ルームとの通信方式（ws）は cmd から渡す。
-func NewHandler(svc *matching.Service, logger *slog.Logger, roomURL func(addr string) string) http.Handler {
+func NewHandler(svc *usecase.MatchingService, logger *slog.Logger, roomURL func(addr string) string) http.Handler {
 	h := &handler{svc: svc, logger: logger, roomURL: roomURL}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /rooms", h.createRoom)
@@ -48,10 +47,10 @@ func (h *handler) createRoom(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) getRoom(w http.ResponseWriter, r *http.Request) {
-	id := room.ID(r.PathValue("id"))
+	id := domain.RoomID(r.PathValue("id"))
 	addr, err := h.svc.Find(r.Context(), id)
 	switch {
-	case errors.Is(err, allocator.ErrNotFound):
+	case errors.Is(err, domain.ErrRoomNotFound):
 		writeJSON(w, http.StatusNotFound, errorResponse{Error: "room not found"})
 	case err != nil:
 		h.logger.Error("find room failed", "room", id, "err", err)
@@ -61,7 +60,7 @@ func (h *handler) getRoom(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *handler) roomInfo(id room.ID, addr string) RoomInfo {
+func (h *handler) roomInfo(id domain.RoomID, addr string) RoomInfo {
 	return RoomInfo{RoomID: id, Addr: addr, URL: h.roomURL(addr)}
 }
 

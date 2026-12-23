@@ -8,7 +8,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/maooz4426/agones-chat/internal/domain/room"
+	"github.com/maooz4426/agones-chat/internal/domain"
 )
 
 type Client struct {
@@ -21,7 +21,7 @@ func Dial(ctx context.Context, url, name string) (*Client, error) {
 		return nil, err
 	}
 	c := &Client{ws: wc}
-	if err := c.write(room.Message{Type: room.TypeJoin, Name: name}); err != nil {
+	if err := c.write(domain.Message{Type: domain.MessageTypeJoin, Name: name}); err != nil {
 		_ = wc.CloseNow()
 		return nil, err
 	}
@@ -29,18 +29,18 @@ func Dial(ctx context.Context, url, name string) (*Client, error) {
 }
 
 func (c *Client) Send(text string) error {
-	return c.write(room.Message{Type: room.TypeMsg, Text: text})
+	return c.write(domain.Message{Type: domain.MessageTypeMsg, Text: text})
 }
 
 // Recv は相手が接続を閉じた場合に io.EOF を返す。
-func (c *Client) Recv() (room.Message, error) {
+func (c *Client) Recv() (domain.Message, error) {
 	for {
 		typ, data, err := c.ws.Read(context.Background())
 		if err != nil {
 			if isClosed(err) {
-				return room.Message{}, io.EOF
+				return domain.Message{}, io.EOF
 			}
-			return room.Message{}, err
+			return domain.Message{}, err
 		}
 		if typ != websocket.MessageText {
 			continue
@@ -55,7 +55,7 @@ func (c *Client) Close() error {
 	return c.ws.Close(websocket.StatusNormalClosure, "")
 }
 
-func (c *Client) write(msg room.Message) error {
+func (c *Client) write(msg domain.Message) error {
 	b, err := encode(msg)
 	if err != nil {
 		return err

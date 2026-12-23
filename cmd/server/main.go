@@ -13,7 +13,7 @@ import (
 
 	"github.com/maooz4426/agones-chat/internal/adapter/ws"
 	"github.com/maooz4426/agones-chat/internal/infrastructure/lifecycle"
-	"github.com/maooz4426/agones-chat/internal/usecase/chatroom"
+	"github.com/maooz4426/agones-chat/internal/usecase"
 )
 
 func main() {
@@ -30,14 +30,14 @@ func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(logger)
 
-	cfg := chatroom.Config{IdleTimeout: *idleTimeout, HealthInterval: *healthInterval}
+	cfg := usecase.ChatroomConfig{IdleTimeout: *idleTimeout, HealthInterval: *healthInterval}
 	if err := run(*port, cfg, logger); err != nil {
 		logger.Error("server failed", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(port int, cfg chatroom.Config, logger *slog.Logger) error {
+func run(port int, cfg usecase.ChatroomConfig, logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -47,7 +47,7 @@ func run(port int, cfg chatroom.Config, logger *slog.Logger) error {
 	}
 	logger.Info("listening", "addr", ln.Addr(), "path", ws.Path)
 
-	svc := chatroom.New(lifecycle.NewLocal(logger), cfg)
+	svc := usecase.NewChatroomService(lifecycle.NewLocal(logger), cfg)
 	if err := svc.Start(ctx); err != nil {
 		_ = ln.Close()
 		return err

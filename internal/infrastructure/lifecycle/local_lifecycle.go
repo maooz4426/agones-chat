@@ -3,14 +3,14 @@ package lifecycle
 import (
 	"log/slog"
 
-	"github.com/maooz4426/agones-chat/internal/domain/lifecycle"
+	"github.com/maooz4426/agones-chat/internal/domain"
 )
 
 type Local struct {
 	logger *slog.Logger
 }
 
-var _ lifecycle.Lifecycle = (*Local)(nil)
+var _ domain.Lifecycle = (*Local)(nil)
 
 func NewLocal(logger *slog.Logger) *Local {
 	return &Local{logger: logger}

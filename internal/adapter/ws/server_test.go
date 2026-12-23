@@ -13,14 +13,13 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/maooz4426/agones-chat/internal/domain/lifecycle"
-	"github.com/maooz4426/agones-chat/internal/domain/room"
-	"github.com/maooz4426/agones-chat/internal/usecase/chatroom"
+	"github.com/maooz4426/agones-chat/internal/domain"
+	"github.com/maooz4426/agones-chat/internal/usecase"
 )
 
 type nopLifecycle struct{}
 
-var _ lifecycle.Lifecycle = nopLifecycle{}
+var _ domain.Lifecycle = nopLifecycle{}
 
 func (nopLifecycle) Ready() error    { return nil }
 func (nopLifecycle) Health() error   { return nil }
@@ -28,7 +27,7 @@ func (nopLifecycle) Shutdown() error { return nil }
 
 type server struct {
 	addr  string
-	svc   *chatroom.Service
+	svc   *usecase.ChatroomService
 	errCh chan error
 }
 
@@ -38,7 +37,7 @@ func startServer(t *testing.T) *server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := chatroom.New(nopLifecycle{}, chatroom.Config{IdleTimeout: time.Minute, HealthInterval: time.Hour})
+	svc := usecase.NewChatroomService(nopLifecycle{}, usecase.ChatroomConfig{IdleTimeout: time.Minute, HealthInterval: time.Hour})
 	if err := svc.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -87,10 +86,10 @@ func readRaw(t *testing.T, wc *websocket.Conn) string {
 	return string(data)
 }
 
-func expect(t *testing.T, c *Client, want room.Message) {
+func expect(t *testing.T, c *Client, want domain.Message) {
 	t.Helper()
 	type result struct {
-		msg room.Message
+		msg domain.Message
 		err error
 	}
 	ch := make(chan result, 1)
@@ -120,7 +119,9 @@ func assertNotDone(t *testing.T, s *server) {
 	}
 }
 
-func system(text string) room.Message { return room.Message{Type: room.TypeSystem, Text: text} }
+func system(text string) domain.Message {
+	return domain.Message{Type: domain.MessageTypeSystem, Text: text}
+}
 
 func TestServeChat(t *testing.T) {
 	tests := []struct {
@@ -139,7 +140,7 @@ func TestServeChat(t *testing.T) {
 				if err := a.Send("こんにちは"); err != nil {
 					t.Fatal(err)
 				}
-				want := room.Message{Type: room.TypeMsg, Name: "taro", Text: "こんにちは"}
+				want := domain.Message{Type: domain.MessageTypeMsg, Name: "taro", Text: "こんにちは"}
 				expect(t, a, want)
 				expect(t, b, want)
 
@@ -157,7 +158,7 @@ func TestServeChat(t *testing.T) {
 				writeRaw(t, raw, websocket.MessageText, "hello <wscat>")
 
 				expect(t, a, system("guest-1が入室しました"))
-				expect(t, a, room.Message{Type: room.TypeMsg, Name: "guest-1", Text: "hello <wscat>"})
+				expect(t, a, domain.Message{Type: domain.MessageTypeMsg, Name: "guest-1", Text: "hello <wscat>"})
 
 				if got, want := readRaw(t, raw), `{"type":"system","text":"guest-1が入室しました"}`; got != want {
 					t.Errorf("raw got %q, want %q", got, want)
@@ -179,7 +180,7 @@ func TestServeChat(t *testing.T) {
 				writeRaw(t, raw, websocket.MessageText, `{"type":"msg","text":"text"}`)
 
 				expect(t, a, system("hanakoが入室しました"))
-				expect(t, a, room.Message{Type: room.TypeMsg, Name: "hanako", Text: "text"})
+				expect(t, a, domain.Message{Type: domain.MessageTypeMsg, Name: "hanako", Text: "text"})
 			},
 		},
 	}

@@ -1,4 +1,4 @@
-package chatroom
+package usecase
 
 import (
 	"context"
@@ -7,19 +7,18 @@ import (
 	"sync"
 	"time"
 
-	"github.com/maooz4426/agones-chat/internal/domain/lifecycle"
-	"github.com/maooz4426/agones-chat/internal/domain/room"
+	"github.com/maooz4426/agones-chat/internal/domain"
 )
 
-type Config struct {
+type ChatroomConfig struct {
 	IdleTimeout    time.Duration
 	HealthInterval time.Duration
 }
 
-type Service struct {
-	lc   lifecycle.Lifecycle
-	cfg  Config
-	room *room.Room
+type ChatroomService struct {
+	lc   domain.Lifecycle
+	cfg  ChatroomConfig
+	room *domain.Room
 
 	mu   sync.Mutex
 	idle *time.Timer
@@ -28,17 +27,17 @@ type Service struct {
 	done chan struct{}
 }
 
-func New(lc lifecycle.Lifecycle, cfg Config) *Service {
-	return &Service{
+func NewChatroomService(lc domain.Lifecycle, cfg ChatroomConfig) *ChatroomService {
+	return &ChatroomService{
 		lc:   lc,
 		cfg:  cfg,
-		room: room.New(),
+		room: domain.NewRoom(),
 		done: make(chan struct{}),
 	}
 }
 
 // Start は Listen が成功した後に呼ぶ。Agones は Ready を受けた時点で接続を受けられるとみなすため。
-func (s *Service) Start(ctx context.Context) error {
+func (s *ChatroomService) Start(ctx context.Context) error {
 	if err := s.lc.Ready(); err != nil {
 		return fmt.Errorf("ready: %w", err)
 	}
@@ -49,7 +48,7 @@ func (s *Service) Start(ctx context.Context) error {
 	return nil
 }
 
-func (s *Service) Join(m room.Member) error {
+func (s *ChatroomService) Join(m domain.Member) error {
 	if err := s.room.Join(m); err != nil {
 		return err
 	}
@@ -61,21 +60,21 @@ func (s *Service) Join(m room.Member) error {
 	return nil
 }
 
-func (s *Service) Post(m room.Member, text string) {
+func (s *ChatroomService) Post(m domain.Member, text string) {
 	s.room.Post(m, text)
 }
 
-func (s *Service) Leave(m room.Member) {
+func (s *ChatroomService) Leave(m domain.Member) {
 	if s.room.Leave(m) {
 		s.shutdown()
 	}
 }
 
-func (s *Service) Done() <-chan struct{} {
+func (s *ChatroomService) Done() <-chan struct{} {
 	return s.done
 }
 
-func (s *Service) healthLoop(ctx context.Context) {
+func (s *ChatroomService) healthLoop(ctx context.Context) {
 	t := time.NewTicker(s.cfg.HealthInterval)
 	defer t.Stop()
 	for {
@@ -92,7 +91,7 @@ func (s *Service) healthLoop(ctx context.Context) {
 	}
 }
 
-func (s *Service) shutdown() {
+func (s *ChatroomService) shutdown() {
 	s.once.Do(func() {
 		s.room.Close()
 		if err := s.lc.Shutdown(); err != nil {

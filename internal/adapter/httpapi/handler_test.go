@@ -11,20 +11,19 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/maooz4426/agones-chat/internal/domain/allocator"
-	"github.com/maooz4426/agones-chat/internal/domain/room"
-	"github.com/maooz4426/agones-chat/internal/usecase/matching"
+	"github.com/maooz4426/agones-chat/internal/domain"
+	"github.com/maooz4426/agones-chat/internal/usecase"
 )
 
 type fakeAllocator struct {
 	mu    sync.Mutex
-	rooms map[room.ID]string
+	rooms map[domain.RoomID]string
 	err   error
 }
 
-var _ allocator.Allocator = (*fakeAllocator)(nil)
+var _ domain.Allocator = (*fakeAllocator)(nil)
 
-func (f *fakeAllocator) Allocate(_ context.Context, id room.ID) (string, error) {
+func (f *fakeAllocator) Allocate(_ context.Context, id domain.RoomID) (string, error) {
 	if f.err != nil {
 		return "", f.err
 	}
@@ -34,19 +33,19 @@ func (f *fakeAllocator) Allocate(_ context.Context, id room.ID) (string, error) 
 	return f.rooms[id], nil
 }
 
-func (f *fakeAllocator) Lookup(_ context.Context, id room.ID) (string, error) {
+func (f *fakeAllocator) Lookup(_ context.Context, id domain.RoomID) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	addr, ok := f.rooms[id]
 	if !ok {
-		return "", allocator.ErrNotFound
+		return "", domain.ErrRoomNotFound
 	}
 	return addr, nil
 }
 
 func newHandler(allocErr error) http.Handler {
-	fa := &fakeAllocator{rooms: make(map[room.ID]string), err: allocErr}
-	return NewHandler(matching.New(fa), slog.New(slog.DiscardHandler), func(addr string) string { return "ws://" + addr + "/ws" })
+	fa := &fakeAllocator{rooms: make(map[domain.RoomID]string), err: allocErr}
+	return NewHandler(usecase.NewMatchingService(fa), slog.New(slog.DiscardHandler), func(addr string) string { return "ws://" + addr + "/ws" })
 }
 
 func serve(h http.Handler, method, path string) *httptest.ResponseRecorder {
@@ -139,12 +138,12 @@ func TestClient(t *testing.T) {
 	tests := []struct {
 		name          string
 		allocErr      error
-		lookupID      room.ID
+		lookupID      domain.RoomID
 		wantCreateErr bool
 		wantGetErr    error
 	}{
 		{name: "正常: CreateRoom で作ったルームを GetRoom で取得できる"},
-		{name: "異常: 存在しないルームの GetRoom は ErrNotFound を返す", lookupID: "unknown", wantGetErr: allocator.ErrNotFound},
+		{name: "異常: 存在しないルームの GetRoom は ErrRoomNotFound を返す", lookupID: "unknown", wantGetErr: domain.ErrRoomNotFound},
 		{name: "異常: API が 500 を返すと CreateRoom はエラーを返す", allocErr: errors.New("boom"), wantCreateErr: true},
 	}
 	for _, tt := range tests {

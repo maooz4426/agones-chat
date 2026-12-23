@@ -1,11 +1,11 @@
-package room
+package domain
 
 import (
 	"errors"
 	"sync"
 )
 
-var ErrClosed = errors.New("room is closed")
+var ErrRoomClosed = errors.New("room is closed")
 
 type Member interface {
 	Name() string
@@ -19,7 +19,7 @@ type Room struct {
 	closed  bool
 }
 
-func New() *Room {
+func NewRoom() *Room {
 	return &Room{members: make(map[Member]struct{})}
 }
 
@@ -27,10 +27,10 @@ func (r *Room) Join(m Member) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.closed {
-		return ErrClosed
+		return ErrRoomClosed
 	}
 	r.members[m] = struct{}{}
-	r.broadcast(Message{Type: TypeSystem, Text: m.Name() + "が入室しました"})
+	r.broadcast(Message{Type: MessageTypeSystem, Text: m.Name() + "が入室しました"})
 	return nil
 }
 
@@ -40,7 +40,7 @@ func (r *Room) Post(from Member, text string) {
 	if _, ok := r.members[from]; !ok {
 		return
 	}
-	r.broadcast(Message{Type: TypeMsg, Name: from.Name(), Text: text})
+	r.broadcast(Message{Type: MessageTypeMsg, Name: from.Name(), Text: text})
 }
 
 func (r *Room) Leave(m Member) (empty bool) {
@@ -50,7 +50,7 @@ func (r *Room) Leave(m Member) (empty bool) {
 		return false
 	}
 	delete(r.members, m)
-	r.broadcast(Message{Type: TypeSystem, Text: m.Name() + "が退室しました"})
+	r.broadcast(Message{Type: MessageTypeSystem, Text: m.Name() + "が退室しました"})
 	return len(r.members) == 0
 }
 

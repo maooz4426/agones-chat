@@ -1,4 +1,4 @@
-package chatroom
+package usecase
 
 import (
 	"errors"
@@ -6,8 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/maooz4426/agones-chat/internal/domain/lifecycle"
-	"github.com/maooz4426/agones-chat/internal/domain/room"
+	"github.com/maooz4426/agones-chat/internal/domain"
 )
 
 type fakeLifecycle struct {
@@ -15,7 +14,7 @@ type fakeLifecycle struct {
 	ready, health, shutdown int
 }
 
-var _ lifecycle.Lifecycle = (*fakeLifecycle)(nil)
+var _ domain.Lifecycle = (*fakeLifecycle)(nil)
 
 func (f *fakeLifecycle) Ready() error    { f.mu.Lock(); defer f.mu.Unlock(); f.ready++; return nil }
 func (f *fakeLifecycle) Health() error   { f.mu.Lock(); defer f.mu.Unlock(); f.health++; return nil }
@@ -29,22 +28,22 @@ func (f *fakeLifecycle) counts() (ready, health, shutdown int) {
 
 type fakeMember struct{ name string }
 
-var _ room.Member = (*fakeMember)(nil)
+var _ domain.Member = (*fakeMember)(nil)
 
-func (f *fakeMember) Name() string         { return f.name }
-func (f *fakeMember) Deliver(room.Message) {}
+func (f *fakeMember) Name() string           { return f.name }
+func (f *fakeMember) Deliver(domain.Message) {}
 
-func newStarted(t *testing.T, cfg Config) (*Service, *fakeLifecycle) {
+func newStarted(t *testing.T, cfg ChatroomConfig) (*ChatroomService, *fakeLifecycle) {
 	t.Helper()
 	lc := &fakeLifecycle{}
-	s := New(lc, cfg)
+	s := NewChatroomService(lc, cfg)
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	return s, lc
 }
 
-func isDone(s *Service, wait time.Duration) bool {
+func isDone(s *ChatroomService, wait time.Duration) bool {
 	select {
 	case <-s.Done():
 		return true
@@ -53,7 +52,7 @@ func isDone(s *Service, wait time.Duration) bool {
 	}
 }
 
-func TestServiceLifecycleCalls(t *testing.T) {
+func TestChatroomServiceLifecycleCalls(t *testing.T) {
 	tests := []struct {
 		name           string
 		healthInterval time.Duration
@@ -65,7 +64,7 @@ func TestServiceLifecycleCalls(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, lc := newStarted(t, Config{IdleTimeout: time.Hour, HealthInterval: tt.healthInterval})
+			_, lc := newStarted(t, ChatroomConfig{IdleTimeout: time.Hour, HealthInterval: tt.healthInterval})
 
 			deadline := time.Now().Add(time.Second)
 			for {
@@ -85,7 +84,7 @@ func TestServiceLifecycleCalls(t *testing.T) {
 	}
 }
 
-func TestServiceShutdown(t *testing.T) {
+func TestChatroomServiceShutdown(t *testing.T) {
 	tests := []struct {
 		name         string
 		idleTimeout  time.Duration
@@ -131,7 +130,7 @@ func TestServiceShutdown(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s, lc := newStarted(t, Config{IdleTimeout: tt.idleTimeout, HealthInterval: time.Hour})
+			s, lc := newStarted(t, ChatroomConfig{IdleTimeout: tt.idleTimeout, HealthInterval: time.Hour})
 			members := make([]*fakeMember, tt.joins)
 			for i := range members {
 				members[i] = &fakeMember{name: "member"}
@@ -153,14 +152,14 @@ func TestServiceShutdown(t *testing.T) {
 	}
 }
 
-func TestServiceJoin(t *testing.T) {
+func TestChatroomServiceJoin(t *testing.T) {
 	tests := []struct {
 		name          string
 		shutdownFirst bool
 		wantErr       error
 	}{
 		{name: "正常: Start の後は入室できる", shutdownFirst: false, wantErr: nil},
-		{name: "異常: Shutdown の後は入室できない", shutdownFirst: true, wantErr: room.ErrClosed},
+		{name: "異常: Shutdown の後は入室できない", shutdownFirst: true, wantErr: domain.ErrRoomClosed},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -168,7 +167,7 @@ func TestServiceJoin(t *testing.T) {
 			if tt.shutdownFirst {
 				idle = time.Millisecond
 			}
-			s, _ := newStarted(t, Config{IdleTimeout: idle, HealthInterval: time.Hour})
+			s, _ := newStarted(t, ChatroomConfig{IdleTimeout: idle, HealthInterval: time.Hour})
 			if tt.shutdownFirst && !isDone(s, time.Second) {
 				t.Fatal("service did not shut down")
 			}

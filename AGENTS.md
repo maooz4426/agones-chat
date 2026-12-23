@@ -8,9 +8,10 @@ AGENTS.mdを読み込んだら「AGENTS.mdを読み込みました」と報告�
 
 ### Go の規約
 - インターフェースを実装する型には、コンパイル時の interface guard を書く。
-  - 型定義の直後に置く: `var _ room.Member = (*conn)(nil)`
-  - 値レシーバで実装する型は `var _ lifecycle.Lifecycle = nopLifecycle{}` と書く。
+  - 型定義の直後に置く: `var _ domain.Member = (*conn)(nil)`
+  - 値レシーバで実装する型は `var _ domain.Lifecycle = nopLifecycle{}` と書く。
   - テスト用の fake にも書く。
+- 1つのパッケージに複数の概念を入れるときは、ファイル名と型名に概念の名前を付ける（`chatroom_service.go` と `ChatroomService`）。
 - テストはテーブル駆動で書く（`[]struct{ name string; ... }` + `t.Run`）。
   - ケース名（`name`）は接頭辞で始める。正常系は `正常: <内容>`、異常系は `異常: <内容>`。
   - 境界値などの特殊なケースにも、`正常:` か `異常:` のどちらかを付ける。
@@ -37,9 +38,10 @@ AGENTS.mdを読み込んだら「AGENTS.mdを読み込みました」と報告�
 - 秘密情報（kubeconfig、認証情報）はリポジトリに入れない。
 
 ### 層の構成
-- `internal/domain`: Room、Message、Lifecycle と Allocator のインターフェース。標準ライブラリ以外に依存しない。
-- `internal/usecase`: `chatroom`（1プロセス = 1ルームの進行）、`matching`（ルームの作成と検索）。
+- `internal/domain`（`package domain`）: Room、Message、Lifecycle と Allocator のインターフェース。標準ライブラリ以外に依存しない。
+- `internal/usecase`（`package usecase`）: `chatroom_service.go`（1プロセス = 1ルームの進行）、`matching_service.go`（ルームの作成と検索）。
 - `internal/adapter`: `ws`（ルームとの WebSocket 接続）、`httpapi`（マッチング API）。
 - `internal/infrastructure`: Lifecycle と Allocator の実装。2段階目で差し替えるのはこの層と `cmd` の組み立てだけにする。
+  - `lifecycle` と `allocator` はパッケージを分ける。2段階目で、Agones SDK は server のバイナリだけに、k8s client は api のバイナリだけに入れるため。
 - 依存の向き: `cmd` → `adapter` / `infrastructure` → `usecase` → `domain`。
 

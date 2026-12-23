@@ -1,4 +1,4 @@
-package lifecycle
+package domain
 
 type Lifecycle interface {
 	Ready() error

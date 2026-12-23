@@ -1,4 +1,4 @@
-package room
+package domain
 
 import (
 	"encoding/hex"
@@ -17,12 +17,12 @@ var _ Member = (*fakeMember)(nil)
 func (f *fakeMember) Name() string        { return f.name }
 func (f *fakeMember) Deliver(msg Message) { f.got = append(f.got, msg) }
 
-func system(text string) Message { return Message{Type: TypeSystem, Text: text} }
+func system(text string) Message { return Message{Type: MessageTypeSystem, Text: text} }
 
 // setupRoom は names の順に入室させ、入室時に届いたメッセージを消した状態で返す。
 func setupRoom(t *testing.T, names ...string) (*Room, []*fakeMember) {
 	t.Helper()
-	r := New()
+	r := NewRoom()
 	members := make([]*fakeMember, len(names))
 	for i, n := range names {
 		members[i] = &fakeMember{name: n}
@@ -59,7 +59,7 @@ func TestRoomJoin(t *testing.T) {
 			name:     "異常: Close の後は入室できない",
 			existing: []string{"taro"},
 			closed:   true,
-			wantErr:  ErrClosed,
+			wantErr:  ErrRoomClosed,
 		},
 	}
 	for _, tt := range tests {
@@ -88,7 +88,7 @@ func TestRoomJoin(t *testing.T) {
 }
 
 func TestRoomPost(t *testing.T) {
-	chat := Message{Type: TypeMsg, Name: "taro", Text: "こんにちは"}
+	chat := Message{Type: MessageTypeMsg, Name: "taro", Text: "こんにちは"}
 	tests := []struct {
 		name       string
 		fromMember bool
@@ -182,7 +182,7 @@ func TestRoomLeave(t *testing.T) {
 	}
 }
 
-func TestNewID(t *testing.T) {
+func TestNewRoomID(t *testing.T) {
 	tests := []struct {
 		name    string
 		count   int
@@ -192,9 +192,9 @@ func TestNewID(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			seen := make(map[ID]bool)
+			seen := make(map[RoomID]bool)
 			for range tt.count {
-				id := NewID()
+				id := NewRoomID()
 				if len(id) != tt.wantLen {
 					t.Fatalf("len(%q) = %d, want %d", id, len(id), tt.wantLen)
 				}

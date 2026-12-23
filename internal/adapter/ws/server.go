@@ -12,8 +12,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/maooz4426/agones-chat/internal/domain/room"
-	"github.com/maooz4426/agones-chat/internal/usecase/chatroom"
+	"github.com/maooz4426/agones-chat/internal/domain"
+	"github.com/maooz4426/agones-chat/internal/usecase"
 )
 
 const (
@@ -30,7 +30,7 @@ func URL(addr string) string {
 }
 
 // Serve は svc が終了すると、ln と全接続を閉じて nil を返す。
-func Serve(ln net.Listener, svc *chatroom.Service) error {
+func Serve(ln net.Listener, svc *usecase.ChatroomService) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -54,7 +54,7 @@ func Serve(ln net.Listener, svc *chatroom.Service) error {
 
 type handler struct {
 	ctx    context.Context
-	svc    *chatroom.Service
+	svc    *usecase.ChatroomService
 	guests atomic.Int64
 }
 
@@ -71,15 +71,15 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type conn struct {
 	ws     *websocket.Conn
 	name   string
-	send   chan room.Message
+	send   chan domain.Message
 	cancel context.CancelFunc
 }
 
-var _ room.Member = (*conn)(nil)
+var _ domain.Member = (*conn)(nil)
 
 func (c *conn) Name() string { return c.name }
 
-func (c *conn) Deliver(msg room.Message) {
+func (c *conn) Deliver(msg domain.Message) {
 	select {
 	case c.send <- msg:
 	default:
@@ -134,7 +134,7 @@ func (h *handler) handle(wc *websocket.Conn, remote string) {
 	}
 
 	var name string
-	if msg, ok := decode(first); ok && msg.Type == room.TypeJoin {
+	if msg, ok := decode(first); ok && msg.Type == domain.MessageTypeJoin {
 		name = msg.Name
 	}
 	firstText, hasFirstText := "", false
@@ -143,7 +143,7 @@ func (h *handler) handle(wc *websocket.Conn, remote string) {
 		firstText, hasFirstText = chatText(first)
 	}
 
-	c := &conn{ws: wc, name: name, send: make(chan room.Message, sendBuffer), cancel: cancel}
+	c := &conn{ws: wc, name: name, send: make(chan domain.Message, sendBuffer), cancel: cancel}
 	go c.writeLoop(ctx)
 	if err := h.svc.Join(c); err != nil {
 		close(c.send)
