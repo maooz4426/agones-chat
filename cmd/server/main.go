@@ -1,0 +1,69 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/maooz4426/agones-chat/internal/adapter/ws"
+	"github.com/maooz4426/agones-chat/internal/infrastructure/lifecycle"
+	"github.com/maooz4426/agones-chat/internal/usecase"
+)
+
+func main() {
+	port := flag.Int("port", 7654, "TCP port to listen on")
+	idleTimeout := flag.Duration("idle-timeout", 5*time.Minute, "shut down if nobody joins within this duration")
+	healthInterval := flag.Duration("health-interval", 2*time.Second, "interval between health reports")
+	debug := flag.Bool("debug", false, "enable debug logs")
+	flag.Parse()
+
+	level := slog.LevelInfo
+	if *debug {
+		level = slog.LevelDebug
+	}
+	logger := slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	slog.SetDefault(logger)
+
+	cfg := usecase.ChatroomConfig{IdleTimeout: *idleTimeout, HealthInterval: *healthInterval}
+	if err := run(*port, cfg, logger); err != nil {
+		logger.Error("server failed", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run(port int, cfg usecase.ChatroomConfig, logger *slog.Logger) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err != nil {
+		return err
+	}
+	logger.Info("listening", "addr", ln.Addr(), "path", ws.Path)
+
+	svc := usecase.NewChatroomService(lifecycle.NewLocal(logger), cfg)
+	if err := svc.Start(ctx); err != nil {
+		_ = ln.Close()
+		return err
+	}
+
+	errCh := make(chan error, 1)
+	go func() { errCh <- ws.Serve(ln, svc) }()
+
+	select {
+	case <-svc.Done():
+		logger.Info("room closed")
+		return nil
+	case <-ctx.Done():
+		logger.Info("signal received")
+		return nil
+	case err := <-errCh:
+		return err
+	}
+}
