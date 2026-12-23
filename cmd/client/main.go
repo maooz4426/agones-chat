@@ -11,13 +11,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/maooz4426/agones-chat/internal/adapter/httpapi"
 	"github.com/maooz4426/agones-chat/internal/adapter/ws"
 	"github.com/maooz4426/agones-chat/internal/domain"
 	"golang.org/x/term"
 )
 
 const usage = `usage:
-  chat connect <addr|ws-url> --name <name>`
+  chat create --name <name> [--api <url>]
+  chat join <room_id> --name <name> [--api <url>]
+  chat connect <addr|ws-url> --name <name>
+
+The API URL comes from --api, then CHAT_API, then http://127.0.0.1:8080.`
 
 func main() {
 	if len(os.Args) < 2 {
@@ -27,6 +32,10 @@ func main() {
 
 	var err error
 	switch os.Args[1] {
+	case "create":
+		err = runCreate(os.Args[2:])
+	case "join":
+		err = runJoin(os.Args[2:])
 	case "connect":
 		err = runConnect(os.Args[2:])
 	case "help", "-h", "--help":
@@ -39,6 +48,47 @@ func main() {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
+}
+
+func runCreate(args []string) error {
+	fs := flag.NewFlagSet("create", flag.ExitOnError)
+	name := fs.String("name", "", "display name")
+	api := fs.String("api", defaultAPI(), "matching API URL")
+	_ = fs.Parse(args)
+	if *name == "" {
+		return errors.New("--name is required")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	info, err := httpapi.NewClient(*api).CreateRoom(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("room created: %s (%s)\n", info.RoomID, info.URL)
+	return chat(info.URL, *name)
+}
+
+func runJoin(args []string) error {
+	fs := flag.NewFlagSet("join", flag.ExitOnError)
+	name := fs.String("name", "", "display name")
+	api := fs.String("api", defaultAPI(), "matching API URL")
+	id, err := parseWithPositional(fs, args, "room_id")
+	if err != nil {
+		return err
+	}
+	if *name == "" {
+		return errors.New("--name is required")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	info, err := httpapi.NewClient(*api).GetRoom(ctx, domain.RoomID(id))
+	if err != nil {
+		return fmt.Errorf("room %s: %w", id, err)
+	}
+	fmt.Printf("joining room %s (%s)\n", info.RoomID, info.URL)
+	return chat(info.URL, *name)
 }
 
 func runConnect(args []string) error {
@@ -68,6 +118,13 @@ func parseWithPositional(fs *flag.FlagSet, args []string, label string) (string,
 		return "", fmt.Errorf("<%s> is required", label)
 	}
 	return pos, nil
+}
+
+func defaultAPI() string {
+	if v := os.Getenv("CHAT_API"); v != "" {
+		return v
+	}
+	return "http://127.0.0.1:8080"
 }
 
 func roomURL(target string) string {
