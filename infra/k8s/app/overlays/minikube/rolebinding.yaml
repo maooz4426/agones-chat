@@ -1,0 +1,12 @@
+# install.yaml の ClusterRole agones-sdk（自分の GameServer の更新など）を、この namespace の agones-sdk に結び付ける。
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agones-sdk-access
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: agones-sdk
+subjects:
+  - kind: ServiceAccount
+    name: agones-sdk

@@ -1,0 +1,12 @@
+# マッチング API が使う権限。ルームの作成 = Allocation の作成、ルームの検索 = GameServer の一覧。
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: chat-api
+rules:
+  - apiGroups: ["allocation.agones.dev"]
+    resources: ["gameserverallocations"]
+    verbs: ["create"]
+  - apiGroups: ["agones.dev"]
+    resources: ["gameservers"]
+    verbs: ["list"]

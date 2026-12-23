@@ -1,0 +1,18 @@
+# Ready の GameServer（待機中の空きルーム）を常に1台残すように、Fleet の台数を増減する。
+apiVersion: autoscaling.agones.dev/v1
+kind: FleetAutoscaler
+metadata:
+  name: chat-server
+spec:
+  fleetName: chat-server
+  policy:
+    type: Buffer
+    buffer:
+      bufferSize: 1
+      minReplicas: 1
+      maxReplicas: 5
+  # 既定は30秒。台数が変わる様子を見やすくするために短くする。
+  sync:
+    type: FixedInterval
+    fixedInterval:
+      seconds: 5
