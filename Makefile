@@ -1,4 +1,5 @@
-.PHONY: build test vet clean dev-up dev-down dev-delete agones-deploy agones-delete app-image app-deploy app-delete app-forward
+.PHONY: build test vet clean dev-up dev-down dev-delete agones-deploy agones-delete app-image app-deploy app-delete app-forward \
+	gke-agones-deploy gke-image gke-app-deploy gke-app-delete gke-app-forward
 
 MINIKUBE_PROFILE ?= agones
 K8S_VERSION ?= v1.36.5
@@ -11,6 +12,20 @@ APP_MANIFEST := infra/k8s/app/overlays/minikube
 # infra/k8s/app/base/kustomization.yaml の namespace と合わせる。
 APP_NAMESPACE := agones-chat
 KUBECTL := kubectl --context $(MINIKUBE_PROFILE)
+
+# infra/tf/modules/gke-agones を呼び出したときの値（project_id、zone、cluster_name）と合わせる。
+GKE_PROJECT ?= maoz-sandbox
+GKE_ZONE ?= asia-northeast1-a
+GKE_CLUSTER ?= agones-chat
+# gcloud container clusters get-credentials が作る context の名前。
+GKE_CONTEXT := gke_$(GKE_PROJECT)_$(GKE_ZONE)_$(GKE_CLUSTER)
+GKE_KUBECTL := kubectl --context $(GKE_CONTEXT)
+# infra/k8s/app/overlays/gke/kustomization.yaml の images の newName と合わせる。
+GKE_REGISTRY := asia-northeast1-docker.pkg.dev/$(GKE_PROJECT)/agones-chat
+GKE_APP_MANIFEST := infra/k8s/app/overlays/gke
+# helm repo add をせずに、チャートの URL を直接使う。
+AGONES_CHART := https://agones.dev/chart/stable/agones-1.63.0.tgz
+AGONES_VALUES := infra/k8s/bootstrap/gke/agones/values.yaml
 
 build:
 	go build -o bin/server ./cmd/server
@@ -66,3 +81,29 @@ app-delete:
 # マッチング API を Mac の 127.0.0.1:8080 に出す。Ctrl-C で止める。
 app-forward:
 	$(KUBECTL) -n $(APP_NAMESPACE) port-forward service/chat-api 8080:8080
+
+# GameServer を置く namespace を先に作る。Agones がそこに agones-sdk の ServiceAccount と RoleBinding を作るため。
+gke-agones-deploy:
+	$(GKE_KUBECTL) apply -f infra/k8s/app/base/namespace.yaml
+	helm --kube-context $(GKE_CONTEXT) upgrade --install agones $(AGONES_CHART) \
+		--namespace agones-system --create-namespace -f $(AGONES_VALUES)
+	$(GKE_KUBECTL) -n agones-system wait --for=condition=Available deployment --all --timeout=5m
+
+# 事前に gcloud auth configure-docker asia-northeast1-docker.pkg.dev を実行しておく。
+gke-image:
+	docker buildx build --platform linux/amd64 -t $(GKE_REGISTRY)/server:$(APP_TAG) -f cmd/server/Dockerfile --push .
+	docker buildx build --platform linux/amd64 -t $(GKE_REGISTRY)/api:$(APP_TAG) -f cmd/api/Dockerfile --push .
+
+# タグを使い回すので、イメージを作り直したあとは gke-app-delete してから gke-app-deploy する。
+gke-app-deploy:
+	$(GKE_KUBECTL) apply -k $(GKE_APP_MANIFEST)
+	$(GKE_KUBECTL) -n $(APP_NAMESPACE) wait --for=jsonpath='{.status.readyReplicas}'=1 fleet/chat-server --timeout=3m
+	$(GKE_KUBECTL) -n $(APP_NAMESPACE) rollout status deployment/chat-api --timeout=3m
+
+# namespace は消さない（gke-agones-deploy が作ったもの）。
+gke-app-delete:
+	$(GKE_KUBECTL) delete -k $(GKE_APP_MANIFEST) --ignore-not-found
+
+# マッチング API を Mac の 127.0.0.1:8080 に出す。Ctrl-C で止める。
+gke-app-forward:
+	$(GKE_KUBECTL) -n $(APP_NAMESPACE) port-forward service/chat-api 8080:8080

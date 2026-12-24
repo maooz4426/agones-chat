@@ -1,0 +1,9 @@
+# Agones の Helm チャート（1.63.0）に渡す値。既定値との差分だけを書く。
+# https://agones.dev/site/docs/installation/install-agones/helm/
+gameservers:
+  # GameServer を置く namespace。Agones が各 namespace に ServiceAccount agones-sdk と RoleBinding を作る。
+  # namespace は Agones を入れる前に作っておく（make gke-agones-deploy が作る）。
+  # https://github.com/agones-dev/agones/blob/release-1.63.0/install/helm/agones/templates/serviceaccounts/sdk.yaml
+  namespaces:
+    - default
+    - agones-chat
