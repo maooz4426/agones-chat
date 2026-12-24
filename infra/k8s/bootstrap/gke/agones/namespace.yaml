@@ -1,6 +1,0 @@
-# GameServer を置く namespace。values.yaml の gameservers.namespaces に書くので、Agones より先に作る。
-# アプリの overlay には入れない。アプリを消したときに、Agones が作った agones-sdk を残すため。
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: agones-chat
