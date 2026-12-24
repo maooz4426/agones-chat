@@ -34,7 +34,8 @@ AGENTS.mdを読み込んだら「AGENTS.mdを読み込みました」と報告�
   1. Agones なしで、手元でチャットアプリを完成させる。
   2. GKE に Agones を入れてデプロイする。
      - 2a. 手元の minikube に Agones を入れて試す（`make dev-up` → `make agones-deploy` → `make app-image` → `make app-deploy`）。
-     - 2b. GKE にデプロイする（`make gke-agones-deploy` → `make gke-image` → `make gke-app-deploy`）。
+     - 2b. GKE にデプロイする（`make gke-credentials` → `make gke-agones-deploy` → `make gke-image` → `make gke-app-deploy`）。
+       - GKE の kubeconfig は `.kube/gke.kubeconfig`（.gitignore 済み）に置く。`gke-*` のターゲットは `KUBECONFIG` をこのファイルにする。
        - クラスタはゾーンの Standard（無料枠を使うため）。Agones は Helm で入れる。chat-api は `make gke-app-forward` で Mac に出す。
        - クラスタ、VPC、ファイアウォール、Artifact Registry は Terraform の module（`infra/tf/modules/gke-agones`）で作る。module は別のリポジトリから呼び出し、provider、backend、API の有効化はそちらに書く。
        - `terraform apply` と `terraform destroy` は費用がかかるので、ユーザーが実行する。試したら destroy する。

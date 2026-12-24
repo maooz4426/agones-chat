@@ -1,5 +1,5 @@
 .PHONY: build test vet clean dev-up dev-down dev-delete agones-deploy agones-delete app-image app-deploy app-delete app-forward \
-	gke-agones-deploy gke-image gke-app-deploy gke-app-delete gke-app-forward
+	gke-credentials gke-agones-deploy gke-image gke-app-deploy gke-app-delete gke-app-forward
 
 MINIKUBE_PROFILE ?= agones
 K8S_VERSION ?= v1.36.5
@@ -19,6 +19,9 @@ GKE_ZONE ?= asia-northeast1-a
 GKE_CLUSTER ?= agones-chat
 # gcloud container clusters get-credentials が作る context の名前。
 GKE_CONTEXT := gke_$(GKE_PROJECT)_$(GKE_ZONE)_$(GKE_CLUSTER)
+# GKE の kubeconfig はリポジトリの中に置き、~/.kube/config を変えない（.gitignore 済み）。
+# クラスタを消したら、このファイルも消してよい。
+GKE_KUBECONFIG ?= $(CURDIR)/.kube/gke.kubeconfig
 GKE_KUBECTL := kubectl --context $(GKE_CONTEXT)
 # infra/k8s/app/overlays/gke/kustomization.yaml の images の newName と合わせる。
 GKE_REGISTRY := asia-northeast1-docker.pkg.dev/$(GKE_PROJECT)/agones-chat
@@ -81,6 +84,14 @@ app-delete:
 # マッチング API を Mac の 127.0.0.1:8080 に出す。Ctrl-C で止める。
 app-forward:
 	$(KUBECTL) -n $(APP_NAMESPACE) port-forward service/chat-api 8080:8080
+
+# gke-* のターゲットでは、KUBECONFIG を GKE_KUBECONFIG にする。
+gke-%: export KUBECONFIG = $(GKE_KUBECONFIG)
+
+# terraform apply のあとに1回実行する。
+gke-credentials:
+	mkdir -p $(dir $(GKE_KUBECONFIG))
+	gcloud container clusters get-credentials $(GKE_CLUSTER) --zone=$(GKE_ZONE) --project=$(GKE_PROJECT)
 
 # GameServer を置く namespace を先に作る。Agones がそこに agones-sdk の ServiceAccount と RoleBinding を作るため。
 gke-agones-deploy:
