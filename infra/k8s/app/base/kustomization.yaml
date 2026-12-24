@@ -4,7 +4,6 @@ kind: Kustomization
 namespace: agones-chat
 
 resources:
-  - namespace.yaml
   - fleet.yaml
   - fleetautoscaler.yaml
   - serviceaccount.yaml

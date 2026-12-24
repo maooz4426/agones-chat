@@ -5,6 +5,7 @@ namespace: agones-chat
 
 resources:
   - ../../base
+  - namespace.yaml
   - serviceaccount.yaml
   - rolebinding.yaml
 

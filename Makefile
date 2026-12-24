@@ -94,8 +94,9 @@ gke-credentials:
 	gcloud container clusters get-credentials $(GKE_CLUSTER) --zone=$(GKE_ZONE) --project=$(GKE_PROJECT)
 
 # GameServer を置く namespace を先に作る。Agones がそこに agones-sdk の ServiceAccount と RoleBinding を作るため。
+# values.yaml の gameservers.namespaces と合わせる。2回目以降も失敗しないように apply で作る。
 gke-agones-deploy:
-	$(GKE_KUBECTL) apply -f infra/k8s/app/base/namespace.yaml
+	$(GKE_KUBECTL) create namespace $(APP_NAMESPACE) --dry-run=client -o yaml | $(GKE_KUBECTL) apply -f -
 	helm --kube-context $(GKE_CONTEXT) upgrade --install agones $(AGONES_CHART) \
 		--namespace agones-system --create-namespace -f $(AGONES_VALUES)
 	$(GKE_KUBECTL) -n agones-system wait --for=condition=Available deployment --all --timeout=5m
