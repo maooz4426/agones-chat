@@ -1,4 +1,7 @@
-# install.yaml の ClusterRole agones-sdk（自分の GameServer の更新など）を、この namespace の agones-sdk に結び付ける。
+# install.yaml が default に作る RoleBinding agones-sdk-access と同じものを、アプリの namespace にも作る。
+# 権限の中身は、install.yaml がクラスタに1つ作る ClusterRole agones-sdk（自分の GameServer の更新など）を使う。
+# RoleBinding から ClusterRole を参照すると、権限はこの namespace の中だけで効く。
+# https://kubernetes.io/docs/reference/access-authn-authz/rbac/
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
