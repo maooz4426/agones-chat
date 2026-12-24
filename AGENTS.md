@@ -45,7 +45,7 @@ AGENTS.mdを読み込んだら「AGENTS.mdを読み込みました」と報告�
   - アプリは `infra/k8s/app/base/` と `infra/k8s/app/overlays/<環境>/` に置く。
   - アプリは namespace `agones-chat` に置く。
     - Agones の install.yaml は、GameServer の Pod が使う権限（ServiceAccount `agones-sdk` と RoleBinding）を `default` にしか作らない。そのため、minikube の overlay で `agones-chat` に作る。
-    - GKE では Helm の `gameservers.namespaces` で Agones が作る。そのため、namespace は Agones より先に作り（`make gke-agones-deploy`）、GKE の overlay では namespace を消さない。
+    - GKE では Helm の `gameservers.namespaces` で Agones が作る。そのため、namespace はアプリの overlay ではなく `bootstrap/gke/agones/namespace.yaml` に置き、Agones より先に作る（`make gke-agones-deploy`）。アプリを消しても namespace と `agones-sdk` は残る。
 - minikube のインストールと、クラスタへのデプロイ（`make dev-up`、`make agones-deploy`、`make app-deploy`、`make gke-*` など）はユーザーが手で実行する。
 - ルームとの接続は WebSocket（`ws://<addr>/ws`）。1つのテキストメッセージ = 1つの JSON。マッチングとの通信は HTTP。
   - ブラウザのクライアントと TLS（`wss://`）は範囲外。

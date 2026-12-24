@@ -95,7 +95,7 @@ gke-credentials:
 
 # GameServer を置く namespace を先に作る。Agones がそこに agones-sdk の ServiceAccount と RoleBinding を作るため。
 gke-agones-deploy:
-	$(GKE_KUBECTL) apply -f infra/k8s/app/base/namespace.yaml
+	$(GKE_KUBECTL) apply -f infra/k8s/bootstrap/gke/agones/namespace.yaml
 	helm --kube-context $(GKE_CONTEXT) upgrade --install agones $(AGONES_CHART) \
 		--namespace agones-system --create-namespace -f $(AGONES_VALUES)
 	$(GKE_KUBECTL) -n agones-system wait --for=condition=Available deployment --all --timeout=5m

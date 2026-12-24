@@ -16,14 +16,6 @@ images:
     newTag: dev
 
 patches:
-  # namespace は Agones より先に作り、アプリを消しても残す（make gke-agones-deploy が作る）。
-  # namespace ごと消すと、Helm が作った agones-sdk の ServiceAccount と RoleBinding も消えるため。
-  - patch: |-
-      $patch: delete
-      apiVersion: v1
-      kind: Namespace
-      metadata:
-        name: agones-chat
   - path: patches/fleet.yaml
     target:
       kind: Fleet
