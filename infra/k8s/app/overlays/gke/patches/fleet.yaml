@@ -1,0 +1,4 @@
+# タグ（dev）を使い回すので、Pod を作るたびにイメージを取り直す。
+- op: add
+  path: /spec/template/spec/template/spec/containers/0/imagePullPolicy
+  value: Always

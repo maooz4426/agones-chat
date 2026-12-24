@@ -3,3 +3,9 @@ kubeconfig*
 *.kubeconfig
 *-key.json
 .env
+
+# Terraform（lock ファイルは module を呼び出す側で管理する）
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
